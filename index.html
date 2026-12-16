@@ -152,6 +152,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 
 // ---------- state ----------
 let client, ROWS = [], ASOF = null, TODAY = dayKey(new Date()), SEL = null;
+let RFROM = null, RTO = null; // date range filter, YYYY-MM-DD (Melbourne days), both or neither
 
 function prep(raw){
   return raw.filter(r => r.status !== 'cancelled' && r.status !== 'invalid').map(r => {
@@ -189,6 +190,31 @@ function render(){
   const hi = Math.max(17*60, ...day.map(r => Math.ceil(r.em/60)*60));
   const pct = m => ((m - lo) / (hi - lo) * 100).toFixed(3) + '%';
   const hours = []; for (let m = lo; m <= hi; m += 60) hours.push(m);
+
+  // date range filter
+  const rangeBad = RFROM && RTO && RFROM > RTO;
+  const rangeList = RFROM && RTO && !rangeBad ? ROWS.filter(r => r.day >= RFROM && r.day <= RTO) : [];
+  const rangeSec = `<section>
+    <h2>Date range</h2>
+    <p class="sub">Choose two dates to total each BDM's bookings across that period. Bookings are loaded from 45 days back, so earlier dates show nothing.</p>
+    <div class="panel" style="padding:14px 16px">
+      <div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px">
+        <label style="font-size:13px">From <input type="date" id="rFrom" value="${esc(RFROM || '')}"></label>
+        <label style="font-size:13px">To <input type="date" id="rTo" value="${esc(RTO || '')}"></label>
+        ${RFROM || RTO ? '<button id="rClear" type="button">Clear</button>' : ''}
+      </div>
+      ${!RFROM || !RTO ? '<p class="sub" style="margin:0">No range chosen.</p>'
+        : rangeBad ? '<p class="err" style="margin-top:0">The "from" date is after the "to" date.</p>'
+        : `<table><thead><tr><th>BDM</th><th>Bookings</th><th>Store &amp; trade visits</th><th>Hours booked</th></tr></thead><tbody>
+          ${BDMS.map(b => { const l = rangeList.filter(r => r.bdm === b.name); return `<tr><td>${esc(b.name)}</td><td>${l.length}</td><td>${l.filter(r => r.visit).length}</td><td>${hrs(l.reduce((a,r) => a + r.mins, 0))}</td></tr>`; }).join('')}
+          <tr><td><b>All four</b></td><td><b>${rangeList.length}</b></td><td><b>${rangeList.filter(r => r.visit).length}</b></td><td><b>${hrs(rangeList.reduce((a,r) => a + r.mins, 0))}</b></td></tr>
+        </tbody></table>
+        <p class="sub" style="margin:12px 0 6px">${rangeList.length} booking${rangeList.length === 1 ? '' : 's'}, ${esc(dlabel(RFROM))} to ${esc(dlabel(RTO))}.</p>
+        ${rangeList.length ? `<table><thead><tr><th>Date</th><th>Time</th><th>BDM</th><th>Booking</th><th>Type</th></tr></thead><tbody>
+          ${rangeList.map(r => `<tr><td style="white-space:nowrap">${esc(dlabel(r.day))}</td><td style="white-space:nowrap">${clock(r.sm)}–${clock(r.em)}</td><td>${esc(short(r.bdm))}</td><td>${esc(r.name)}${r.status && r.status !== 'confirmed' ? ` <span class="st">(${esc(r.status)})</span>` : ''}</td><td style="white-space:nowrap"><span class="dot" style="background:${CAT[r.cat].color}"></span>${esc(CAT[r.cat].label)}</td></tr>`).join('')}
+        </tbody></table>` : ''}`}
+    </div>
+  </section>`;
 
   // week totals
   const wk = ROWS.filter(r => r.day >= week[0] && r.day <= week[4]);
@@ -235,6 +261,8 @@ function render(){
     </div>
   </section>
 
+  ${rangeSec}
+
   <div class="two">
     <section>
       <h2>How the week is spent</h2>
@@ -268,6 +296,10 @@ function render(){
   app.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { SEL = b.dataset.day; render(); });
   app.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { SEL = addDays(mondayOf(SEL), +b.dataset.wk); render(); });
   const so = document.getElementById('signout'); if (so) so.onclick = async () => { await client.auth.signOut(); signIn(); };
+  const rf = document.getElementById('rFrom'), rt = document.getElementById('rTo'), rc = document.getElementById('rClear');
+  if (rf) rf.onchange = () => { RFROM = rf.value || null; render(); };
+  if (rt) rt.onchange = () => { RTO = rt.value || null; render(); };
+  if (rc) rc.onclick = () => { RFROM = null; RTO = null; render(); };
   wireTips(day);
 }
 function short(n){ return (BDMS.find(b => b.name === n) || {}).short || n; }

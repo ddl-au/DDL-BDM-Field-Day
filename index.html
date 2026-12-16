@@ -205,12 +205,7 @@ function render(){
       <h1>BDM Field Day — ${esc(periodLabel())}${isToday ? ' (today)' : ''}</h1>
       <p class="lede">${esc(lede)}</p>
     </div>
-    <div class="days" role="tablist">
-      <button class="wk" data-wk="-7" ${addDays(FROM,-7) < minDay ? 'disabled' : ''} aria-label="Previous week">‹</button>
-      ${week.map(k => `<button data-day="${k}" class="${single && k === FROM ? 'on' : ''}">${esc(label(k,{weekday:'short',day:'numeric'}))}${k === TODAY ? '<span class="t">today</span>' : ''}</button>`).join('')}
-      <button class="wk" data-wk="7" ${addDays(TO,7) > maxDay ? 'disabled' : ''} aria-label="Next week">›</button>
-    </div>
-    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:13px">
       <label>From <input type="date" id="rFrom" value="${esc(FROM)}"></label>
       <label>To <input type="date" id="rTo" value="${esc(TO)}"></label>
       ${bad ? '<span class="err" style="margin:0">The "from" date is after the "to" date.</span>' : ''}
@@ -274,8 +269,6 @@ function render(){
   </details>
   <p class="asof">Data as of ${ASOF ? esc(ASOF.toLocaleString('en-AU', { timeZone: TZ, weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit' })) + ' Melbourne time' : 'unknown'} · <button id="signout">Sign out</button></p>`;
 
-  app.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { SEL = FROM = TO = b.dataset.day; render(); });
-  app.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => { const n = +b.dataset.wk; FROM = addDays(FROM, n); TO = addDays(TO, n); SEL = FROM; render(); });
   const rf = document.getElementById('rFrom'), rt = document.getElementById('rTo');
   if (rf) rf.onchange = () => { if (rf.value) { FROM = rf.value; SEL = FROM; render(); } };
   if (rt) rt.onchange = () => { if (rt.value) { TO = rt.value; render(); } };
